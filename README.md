@@ -175,6 +175,34 @@ $ tool-policy diff policies/support-agent.yaml examples/support-agent.proposed.y
 
 This repository's CI runs the diff on every pull request that touches `policies/` and writes the table to the job summary, so reviewers see behaviour changes rather than YAML changes.
 
+### Machine-readable output
+
+`explain`, `test`, `coverage` and `diff` take `--json` and print one JSON document instead of text, with the same exit code, so CI and editor tooling can consume decisions without parsing output meant for people:
+
+```console
+$ tool-policy explain policies/support-agent.yaml billing.issueRefund --args '{"amount":900,"currency":"USD"}' --json
+{
+  "call": { "tool": "billing.issueRefund", "args": { "amount": 900, "currency": "USD" }, "context": {} },
+  "decision": { "effect": "deny", "source": "rule", "rule": { "index": 2, "id": "refund-large" }, "reason": "Refunds over 200, ..." },
+  "trace": [
+    { "index": 0, "id": "reads", "toolMatched": false, "conditions": [], "matched": false },
+    { "index": 1, "id": "refund-small", "toolMatched": true, "matched": false,
+      "conditions": [{ "path": "args.amount", "value": 900, "held": false }, { "path": "args.currency", "value": "USD", "held": true }] },
+    { "index": 2, "id": "refund-large", "toolMatched": true, "conditions": [], "matched": true },
+    ...
+  ]
+}
+```
+
+| Command | Shape |
+|---|---|
+| `explain` | `{ call, decision, trace }`: `decision` is the engine's `Decision` (`effect`, `source`, `reason`, `rule?`, `approvers?`, `retryAfterMs?`); `trace` has one `RuleTrace` per rule in order, with `file` and a top-level `origins` list when the policy uses `extends`. |
+| `test` | `{ passed, failed, results }`: each result is `{ name, passed, expected, actual }` with `actual` a `Decision`. Exit 1 when any case fails. |
+| `coverage` | `{ cases, default, rules, unreached, defaultOnly }`: the exported `Coverage` plus the case count and the policy default. `--strict` still exits 1 on an unreached rule. |
+| `diff` | `{ calls, changed, changes }`: each change is `{ call, before, after }` with two `Decision`s. |
+
+The shapes are the exported `Decision`, `RuleTrace`, `CaseResult`, `Coverage` and `DiffEntry` types, so a TypeScript consumer can import them. Errors (an invalid policy, a missing file) still go to stderr as text with exit code 1.
+
 ## Design choices
 
 | Choice | Why | Cost |
