@@ -10,3 +10,9 @@ One pull request per item, in order, each with tests, docs and a CHANGELOG entry
 - [ ] 06 docs/site: a short docs site with the rule reference, cookbook (refund limits, coding agents, data access) and migration notes from v1.
 - [ ] 07 ci/npm-publish: publish `@svdesilva/agent-tool-policy` with npm trusted publishing on `v*` tags, gated on a repository variable.
 - [ ] 08 release/v0.3.0: version bump, CHANGELOG, release notes.
+
+## Extras
+
+Shipped beyond the numbered items, same rules: tests, docs and a CHANGELOG entry each.
+
+- [x] cli/lint: `tool-policy lint` flags rules shadowed by an earlier broader rule, catch-all allows, `default: allow`, denies without a reason, approves without approvers, and, with `--tools`, rules that match none of the agent's tools and tools no rule mentions.

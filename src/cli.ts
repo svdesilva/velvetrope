@@ -3,6 +3,7 @@
 import { parseArgs } from "node:util";
 import { Engine, type ToolCall } from "./engine.js";
 import { jsonlAudit } from "./guard.js";
+import { lint, loadTools } from "./lint.js";
 import { runMcpProxy } from "./mcp.js";
 import { loadPolicy, PolicyError, ruleOrigins } from "./policy.js";
 import { coverage, diffPolicies, loadCalls, loadCases, runCases } from "./testing.js";
@@ -14,6 +15,7 @@ Usage
   tool-policy explain <policy.yaml> <tool> [--args '{"amount": 120}'] [--context '{"userId": "u1"}']
   tool-policy test <policy.yaml> <cases.yaml>
   tool-policy coverage <policy.yaml> <cases.yaml> [--strict]
+  tool-policy lint <policy.yaml>... [--tools tools.json|tools.txt] [--strict]
   tool-policy diff <before.yaml> <after.yaml> <calls.yaml|calls.jsonl>
   tool-policy mcp-proxy --policy <policy.yaml> [--context JSON] [--audit audit.jsonl] -- <server command>...
 `;
@@ -29,6 +31,7 @@ export async function main(argv: string[], out = console.log, err = console.erro
       args: { type: "string" },
       context: { type: "string" },
       strict: { type: "boolean" },
+      tools: { type: "string" },
       policy: { type: "string" },
       audit: { type: "string" },
       help: { type: "boolean", short: "h" },
@@ -111,6 +114,26 @@ export async function main(argv: string[], out = console.log, err = console.erro
         }
         return values.strict && cov.unreached.length ? 1 : 0;
       }
+      case "lint": {
+        if (rest.length === 0) throw new Error("Usage: tool-policy lint <policy.yaml>... [--tools tools.json] [--strict]");
+        const tools = values.tools ? await loadTools(values.tools) : undefined;
+        let errors = 0;
+        let warnings = 0;
+        for (const path of rest) {
+          const findings = lint(await loadPolicy(path), tools ? { tools } : {});
+          const e = findings.filter((f) => f.severity === "error").length;
+          const w = findings.length - e;
+          errors += e;
+          warnings += w;
+          if (findings.length === 0) {
+            out(`ok  ${path}: no findings`);
+            continue;
+          }
+          out(`${path}: ${count(e, "error")}, ${count(w, "warning")}`);
+          for (const f of findings) out(`  ${f.severity === "error" ? "error  " : "warning"}  ${f.message}  [${f.code}]`);
+        }
+        return errors || (values.strict && warnings) ? 1 : 0;
+      }
       case "diff": {
         const [beforePath, afterPath, callsPath] = rest;
         if (!beforePath || !afterPath || !callsPath) throw new Error("Usage: tool-policy diff <before.yaml> <after.yaml> <calls>");
@@ -147,4 +170,8 @@ export async function main(argv: string[], out = console.log, err = console.erro
     err(e instanceof PolicyError ? e.message : `tool-policy: ${(e as Error).message}`);
     return 1;
   }
+}
+
+function count(n: number, unit: string): string {
+  return `${n} ${unit}${n === 1 ? "" : "s"}`;
 }
