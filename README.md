@@ -162,6 +162,9 @@ DENY  Refunds over 200, or in other currencies, go through the finance queue.
     rule 2 refund-small  ✗ args.amount = 900  ✓ args.currency = "USD"
   → rule 3 refund-large
 
+Would be allowed or approved instead:
+  rule 2 refund-small (approve)  if args.amount > 0 and <= 200 (now 900)
+
 $ tool-policy diff policies/support-agent.yaml examples/support-agent.proposed.yaml examples/calls.jsonl
 2 of 8 calls change:
 ```
@@ -170,6 +173,8 @@ $ tool-policy diff policies/support-agent.yaml examples/support-agent.proposed.y
 |---|---|---|---|---|
 | `billing.issueRefund` | `{"amount":350,"currency":"EUR"}` |  | deny | **approve** |
 | `calendar.createEvent` | `{"title":"Onboarding call"}` | `{"roles":["scheduler"]}` | deny | **allow** |
+
+For a refused call, `explain` ends with every allow or approve rule that names the tool and the conditions the call fails, in the rule's own words, so the fix is read off the policy rather than guessed. A rule that already matches but loses on order is shown with the deny rule that decides first and the conditions that put it there (`rule 6 leaves-the-machine (approve)  matches already; rule 5 no-force decides first because args.force = true`). `whyNot()` returns the same for programmatic use, for example to tell the model what to change.
 
 `coverage` credits each case to the first rule that matches its call (rate limits and budgets do not change that), lists rules no case reaches, and lists tools whose every case falls through to the policy default. With `--strict` it exits 1 when any rule is unreached, so a new rule cannot land without a test.
 

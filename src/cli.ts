@@ -6,6 +6,7 @@ import { jsonlAudit } from "./guard.js";
 import { runMcpProxy } from "./mcp.js";
 import { loadPolicy, PolicyError, ruleOrigins } from "./policy.js";
 import { coverage, diffPolicies, loadCalls, loadCases, runCases } from "./testing.js";
+import { whyNot } from "./whynot.js";
 
 const HELP = `tool-policy: decide which tools an agent may call, and prove it.
 
@@ -72,6 +73,25 @@ export async function main(argv: string[], out = console.log, err = console.erro
           const from = layered ? `  [${policy.ruleSources![t.index]}]` : "";
           out(`  ${t.matched ? "→" : " "} rule ${name}${conds ? `  ${conds}` : ""}${from}`);
           if (t.matched) break;
+        }
+        if (d.effect === "deny" && d.source !== "rate_limit" && d.source !== "budget") {
+          const alternatives = whyNot(engine, call);
+          out("");
+          if (alternatives.length === 0) out(`No allow or approve rule names ${tool}; no argument change would let it through.`);
+          else {
+            out("Would be allowed or approved instead:");
+            for (const a of alternatives) {
+              const name = a.rule.id ? `${a.rule.index + 1} ${a.rule.id}` : `${a.rule.index + 1}`;
+              const needs = a.unmet.map((u) => `${u.path} ${u.want} (now ${JSON.stringify(u.value)})`).join(", ");
+              let blocked = "";
+              if (a.blockedBy) {
+                const b = a.blockedBy;
+                const because = b.because.length ? ` because ${b.because.map((c) => `${c.path} = ${JSON.stringify(c.value)}`).join(", ")}` : "";
+                blocked = `${needs ? ", but" : "  matches already;"} rule ${b.id ? `${b.index + 1} ${b.id}` : b.index + 1} decides first${because}`;
+              }
+              out(`  rule ${name} (${a.rule.effect})${needs ? `  if ${needs}` : ""}${blocked}`);
+            }
+          }
         }
         if (layered) {
           out("\nRule order after extends:");

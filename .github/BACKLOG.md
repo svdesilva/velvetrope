@@ -10,3 +10,9 @@ One pull request per item, in order, each with tests, docs and a CHANGELOG entry
 - [ ] 06 docs/site: a short docs site with the rule reference, cookbook (refund limits, coding agents, data access) and migration notes from v1.
 - [ ] 07 ci/npm-publish: publish `@svdesilva/agent-tool-policy` with npm trusted publishing on `v*` tags, gated on a repository variable.
 - [ ] 08 release/v0.3.0: version bump, CHANGELOG, release notes.
+
+## Extras
+
+Shipped beyond the numbered items, same rules: tests, docs and a CHANGELOG entry each.
+
+- [x] cli/explain-why-not: a refused call's `explain` lists the allow/approve rules for the tool with the conditions it fails, and names the deny rule that wins on order; `whyNot()` for the model.
