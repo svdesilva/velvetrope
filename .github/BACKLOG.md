@@ -10,3 +10,9 @@ One pull request per item, in order, each with tests, docs and a CHANGELOG entry
 - [ ] 06 docs/site: a short docs site with the rule reference, cookbook (refund limits, coding agents, data access) and migration notes from v1.
 - [ ] 07 ci/npm-publish: publish `@svdesilva/agent-tool-policy` with npm trusted publishing on `v*` tags, gated on a repository variable.
 - [ ] 08 release/v0.3.0: version bump, CHANGELOG, release notes.
+
+## Extras
+
+Shipped beyond the numbered items, same rules: tests, docs and a CHANGELOG entry each.
+
+- [x] cli/simulate: `tool-policy simulate <policy> <audit.jsonl>` replays an audit log against a policy and tables the past calls that would now be decided differently, skipping counter decisions and flagging redacted arguments; `--strict` for a rollout gate.
