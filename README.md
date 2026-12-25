@@ -38,7 +38,7 @@ The first rule whose tool pattern and `when` conditions match decides the call, 
 
 ## What you get
 
-- **Runtime enforcement** with `guard()`: wrap your tool functions once; denied calls never run, approve calls wait for your `onApprove` hook, and refusals come back as text the model can read and recover from.
+- **Runtime enforcement** with `guard()`: wrap your tool functions once; denied calls never run, approve calls wait for your `onApprove` hook, and refusals come back as text the model can read and recover from. `rememberApprovals()` lets one yes cover a batch: N calls, a time window, the same account.
 - **Argument conditions** on `args.*` and `context.*`: `eq`, `ne`, `in`, `notIn`, `lt`, `lte`, `gt`, `gte`, `matches`, `contains`, `exists`.
 - **Rate limits** per session, per user or global, with a sliding window and a `retryAfterMs` the agent can act on. **Session budgets** cap total calls whatever the rules say. Counters live in memory or in a shared store such as Redis.
 - **Audit records** for every call, with sensitive argument paths redacted.
@@ -68,6 +68,19 @@ try {
 ```
 
 It does not care which model or framework produced the call: Anthropic `tool_use`, OpenAI function calls and MCP tool requests all reduce to a name and an input. See [`examples/agent-loop.ts`](examples/agent-loop.ts).
+
+### Remember a yes
+
+An approve rule asks on every call. When one answer should cover a batch, wrap the hook with `rememberApprovals`:
+
+```ts
+import { rememberApprovals } from "@svdesilva/agent-tool-policy";
+
+const onApprove = rememberApprovals(askInSlack, { calls: 5, ttl: "10m", scope: ["args.accountId"] });
+const tools = guard(engine, { "billing.issueRefund": issueRefund }, { context, onApprove });
+```
+
+One yes then covers up to five refunds for the same account from the same session within ten minutes; the sixth, a different account, or a call after the window asks again. `scope` is `"args"` by default (every argument must be identical, key order aside), `"tool"` for any arguments, or a list of paths that must match. `per: "user"` or `"global"` widens who shares a yes beyond the session. Only a yes is remembered, a no is asked again next time, and the memory is keyed by the rule that asked, so a changed rule starts clean. The remembered answer is handed back as the hook gave it, so audit fields travel with every covered call. `clear()` forgets everything or one tool.
 
 ### Share limits across processes
 

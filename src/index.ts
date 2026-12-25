@@ -1,4 +1,5 @@
 export { Engine, formatMs, type CallContext, type Decision, type DecisionSource, type EngineOptions, type RuleTrace, type ToolCall } from "./engine.js";
+export { rememberApprovals, type RememberedHook, type RememberOptions } from "./approvals.js";
 export { guard, jsonlAudit, redact, ToolDeniedError, type AuditRecord, type Guarded, type GuardOptions } from "./guard.js";
 export { McpPolicyFilter, runMcpProxy, type FilterResult, type McpProxyIo, type McpProxyOptions } from "./mcp.js";
 export { readPath, satisfies, toolPattern } from "./match.js";
