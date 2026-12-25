@@ -13,6 +13,7 @@ cases:
     call: { tool: billing.issueRefund, args: { amount: 900, currency: USD } }
     expect: deny
     rule: refund-large
+    reason: this one is 900 USD
 
   - name: a refund in an unlisted currency is refused
     call: { tool: billing.issueRefund, args: { amount: 50, currency: JPY } }

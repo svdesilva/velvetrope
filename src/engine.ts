@@ -1,6 +1,6 @@
 /** Evaluate tool calls against a policy. */
 
-import { readPath, satisfies, toolPattern } from "./match.js";
+import { readPath, renderReason, satisfies, toolPattern } from "./match.js";
 import type { Effect, Policy, Rule } from "./policy.js";
 import { type CounterStore, MemoryStore } from "./store.js";
 
@@ -152,7 +152,7 @@ export class Engine {
     }
     const rule = this.policy.rules[index]!;
     if (rule.effect === "deny") {
-      return { effect: "deny", source: "rule", rule: { index, id: rule.id }, reason: rule.reason ?? `${call.tool} is denied by rule ${label(rule, index)}.` };
+      return { effect: "deny", source: "rule", rule: { index, id: rule.id }, reason: reasonFor(rule, index, call) };
     }
     const pending: Pending = { call, index, rule };
     if (rule.limit) pending.window = { key: this.windowKey(index, rule, call), since: this.now() - rule.limit.per };
@@ -180,7 +180,7 @@ export class Engine {
       effect: rule.effect,
       source: "rule",
       rule: ref,
-      reason: rule.reason ?? (rule.effect === "approve" ? `${call.tool} needs a human to approve it.` : `${call.tool} is allowed by rule ${label(rule, index)}.`),
+      reason: reasonFor(rule, index, call),
     };
     if (rule.approvers) decision.approvers = rule.approvers;
     return decision;
@@ -230,6 +230,14 @@ function budgetKey(call: ToolCall): string {
 
 function sessionKey(call: ToolCall): string {
   return call.context?.sessionId ?? "default";
+}
+
+/** The rule's own reason with its placeholders filled, or a generic one. */
+function reasonFor(rule: Rule, index: number, call: ToolCall): string {
+  if (rule.reason !== undefined) return renderReason(rule.reason, call);
+  if (rule.effect === "deny") return `${call.tool} is denied by rule ${label(rule, index)}.`;
+  if (rule.effect === "approve") return `${call.tool} needs a human to approve it.`;
+  return `${call.tool} is allowed by rule ${label(rule, index)}.`;
 }
 
 function label(rule: Rule, index: number): string {

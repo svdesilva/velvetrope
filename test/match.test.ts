@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readPath, satisfies, toolPattern } from "../src/match.js";
+import { readPath, renderReason, satisfies, toolPattern } from "../src/match.js";
 
 describe("satisfies", () => {
   it.each([
@@ -33,5 +33,23 @@ describe("readPath and toolPattern", () => {
     expect(toolPattern("a.b(1)").test("a.b(1)")).toBe(true);
     expect(toolPattern("a.b").test("axb")).toBe(false);
     expect(toolPattern("mcp__github__*").test("mcp__github__create_issue")).toBe(true);
+  });
+});
+
+describe("renderReason", () => {
+  const call = { tool: "billing.issueRefund", args: { amount: 900, currency: "USD", customer: { id: "c1", tags: ["vip"] }, ok: false }, context: { userId: "u1" } };
+
+  it("fills tool, argument and context placeholders", () => {
+    expect(renderReason("{tool}: {args.amount} {args.currency} for {args.customer.id} by {context.userId}", call)).toBe(
+      "billing.issueRefund: 900 USD for c1 by u1",
+    );
+    expect(renderReason("ok={args.ok} tags={args.customer.tags} customer={args.customer}", call)).toBe('ok=false tags=["vip"] customer={"id":"c1","tags":["vip"]}');
+  });
+
+  it("leaves missing values and other braces as written", () => {
+    expect(renderReason("limit {args.limit} for {args.customer.name}", call)).toBe("limit {args.limit} for {args.customer.name}");
+    expect(renderReason("see {the docs} and {args}", call)).toBe("see {the docs} and {args}");
+    expect(renderReason("no placeholders", { tool: "x" })).toBe("no placeholders");
+    expect(renderReason("{args.a}", { tool: "x", args: { a: null } })).toBe("{args.a}");
   });
 });

@@ -138,6 +138,13 @@ function parseLayer(value: unknown, source: string): Policy {
     throw new PolicyError(`${source} is not a valid policy:`, issues);
   }
   for (const [index, r] of result.data.rules.entries()) {
+    for (const m of r.reason?.matchAll(/\{([\w.-]+)\}/g) ?? []) {
+      if (!/^(tool|(args|context)(\.[\w-]+)+)$/.test(m[1]!)) {
+        throw new PolicyError(`${source} is not a valid policy:`, [
+          `rules.${index}.reason: {${m[1]}} is not a placeholder; use {tool}, {args.<path>} or {context.<path>}`,
+        ]);
+      }
+    }
     for (const [path, c] of Object.entries(r.when ?? {})) {
       if (!/^(args|context)(\.[\w-]+)+$/.test(path)) {
         throw new PolicyError(`${source} is not a valid policy:`, [

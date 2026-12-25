@@ -86,7 +86,7 @@ export async function main(argv: string[], out = console.log, err = console.erro
         for (const r of results) {
           out(`${r.passed ? "pass" : "FAIL"}  ${r.name}`);
           if (!r.passed) {
-            out(`      expected ${r.expected}; got ${r.actual.effect}${r.actual.rule?.id ? `, rule ${r.actual.rule.id}` : ""}, via ${r.actual.source}`);
+            out(`      expected ${r.expected}; got ${r.actual.effect}${r.actual.rule?.id ? `, rule ${r.actual.rule.id}` : ""}, via ${r.actual.source}: ${r.actual.reason}`);
           }
         }
         const failed = results.filter((r) => !r.passed).length;

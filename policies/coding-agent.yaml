@@ -11,7 +11,7 @@ rules:
     effect: deny
     when:
       args.path: { matches: "(\\.env|id_rsa|\\.pem|credentials)" }
-    reason: Secrets and keys are off limits, even inside the workspace.
+    reason: "{args.path} looks like a secret or key; those are off limits, even inside the workspace."
 
   - id: read-workspace
     tool: ["fs.read", "fs.list", "fs.search"]
