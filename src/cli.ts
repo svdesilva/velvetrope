@@ -11,10 +11,10 @@ const HELP = `tool-policy: decide which tools an agent may call, and prove it.
 
 Usage
   tool-policy validate <policy.yaml>...
-  tool-policy explain <policy.yaml> <tool> [--args '{"amount": 120}'] [--context '{"userId": "u1"}']
-  tool-policy test <policy.yaml> <cases.yaml>
-  tool-policy coverage <policy.yaml> <cases.yaml> [--strict]
-  tool-policy diff <before.yaml> <after.yaml> <calls.yaml|calls.jsonl>
+  tool-policy explain <policy.yaml> <tool> [--args '{"amount": 120}'] [--context '{"userId": "u1"}'] [--json]
+  tool-policy test <policy.yaml> <cases.yaml> [--json]
+  tool-policy coverage <policy.yaml> <cases.yaml> [--strict] [--json]
+  tool-policy diff <before.yaml> <after.yaml> <calls.yaml|calls.jsonl> [--json]
   tool-policy mcp-proxy --policy <policy.yaml> [--context JSON] [--audit audit.jsonl] -- <server command>...
 `;
 
@@ -29,6 +29,7 @@ export async function main(argv: string[], out = console.log, err = console.erro
       args: { type: "string" },
       context: { type: "string" },
       strict: { type: "boolean" },
+      json: { type: "boolean" },
       policy: { type: "string" },
       audit: { type: "string" },
       help: { type: "boolean", short: "h" },
@@ -64,6 +65,11 @@ export async function main(argv: string[], out = console.log, err = console.erro
         const d = engine.evaluate(call);
         const origins = ruleOrigins(policy);
         const layered = origins.length > 1;
+        if (values.json) {
+          const trace = engine.trace(call).map((t) => (layered ? { ...t, file: policy.ruleSources![t.index] } : t));
+          out(JSON.stringify({ call, decision: d, trace, ...(layered ? { origins } : {}) }, null, 2));
+          return 0;
+        }
         out(`${d.effect.toUpperCase()}  ${d.reason}`);
         for (const t of engine.trace(call)) {
           if (!t.toolMatched) continue;
@@ -83,6 +89,11 @@ export async function main(argv: string[], out = console.log, err = console.erro
         const [policyPath, casesPath] = rest;
         if (!policyPath || !casesPath) throw new Error("Usage: tool-policy test <policy.yaml> <cases.yaml>");
         const results = runCases(await loadPolicy(policyPath), await loadCases(casesPath));
+        if (values.json) {
+          const failed = results.filter((r) => !r.passed).length;
+          out(JSON.stringify({ passed: results.length - failed, failed, results }, null, 2));
+          return failed ? 1 : 0;
+        }
         for (const r of results) {
           out(`${r.passed ? "pass" : "FAIL"}  ${r.name}`);
           if (!r.passed) {
@@ -99,6 +110,10 @@ export async function main(argv: string[], out = console.log, err = console.erro
         const policy = await loadPolicy(policyPath);
         const cases = await loadCases(casesPath);
         const cov = coverage(policy, cases);
+        if (values.json) {
+          out(JSON.stringify({ cases: cases.length, default: policy.default, ...cov }, null, 2));
+          return values.strict && cov.unreached.length ? 1 : 0;
+        }
         const reached = cov.rules.length - cov.unreached.length;
         out(`${reached} of ${cov.rules.length} rules reached by ${cases.length} cases`);
         for (const r of cov.rules) {
@@ -116,6 +131,10 @@ export async function main(argv: string[], out = console.log, err = console.erro
         if (!beforePath || !afterPath || !callsPath) throw new Error("Usage: tool-policy diff <before.yaml> <after.yaml> <calls>");
         const calls = await loadCalls(callsPath);
         const changes = diffPolicies(await loadPolicy(beforePath), await loadPolicy(afterPath), calls);
+        if (values.json) {
+          out(JSON.stringify({ calls: calls.length, changed: changes.length, changes }, null, 2));
+          return 0;
+        }
         if (changes.length === 0) {
           out(`No decision changes across ${calls.length} calls.`);
           return 0;
