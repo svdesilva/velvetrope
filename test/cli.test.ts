@@ -1,3 +1,6 @@
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { main } from "../src/cli.js";
 
@@ -67,5 +70,37 @@ describe("cli", () => {
     expect(r.code).toBe(1);
     expect(r.text).toContain("Usage: tool-policy mcp-proxy --policy <policy.yaml> -- <server command>");
     expect((await run("mcp-proxy", "--", "node", "server.js")).code).toBe(1);
+  });
+});
+
+describe("cli lint", () => {
+  it("lints the example policies clean and fails on a shadowed rule", async () => {
+    const ok = await run("lint", "policies/support-agent.yaml", "policies/coding-agent.yaml", "examples/extends/data-team.yaml");
+    expect(ok.code).toBe(0);
+    expect(ok.text).toContain("ok  policies/support-agent.yaml: no findings");
+
+    const dir = await mkdtemp(join(tmpdir(), "tool-policy-cli-"));
+    const bad = join(dir, "bad.yaml");
+    await writeFile(
+      bad,
+      `version: 2\nname: bad\nrules:\n  - { id: any, tool: "billing.*", effect: allow }\n  - { id: large, tool: billing.issueRefund, effect: deny, when: { args.amount: { gt: 200 } } }\n`,
+    );
+    const r = await run("lint", bad);
+    expect(r.code).toBe(1);
+    expect(r.text).toContain(`${bad}: 1 error, 1 warning`);
+    expect(r.text).toContain("error    rule 2 large can never match: rule 1 any matches every call it would  [shadowed]");
+    expect(r.text).toContain("warning  rule 2 large denies without a reason; the agent gets a generic refusal  [deny-without-reason]");
+  });
+
+  it("checks a policy against a tool list and fails on warnings only with --strict", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "tool-policy-cli-"));
+    const tools = join(dir, "tools.json");
+    await writeFile(tools, JSON.stringify({ tools: [{ name: "crm.lookupAccount" }, { name: "calendar.createEvent" }] }));
+    const r = await run("lint", "policies/support-agent.yaml", "--tools", tools);
+    expect(r.code).toBe(0);
+    expect(r.text).toContain("policies/support-agent.yaml: 0 errors, 5 warnings");
+    expect(r.text).toContain("rule 2 refund-small matches none of the 2 known tools  [unknown-tool]");
+    expect(r.text).toContain("calendar.createEvent is decided only by the default (deny); no rule mentions it  [unlisted-tool]");
+    expect((await run("lint", "policies/support-agent.yaml", "--tools", tools, "--strict")).code).toBe(1);
   });
 });

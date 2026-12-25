@@ -44,6 +44,7 @@ The first rule whose tool pattern and `when` conditions match decides the call, 
 - **Audit records** for every call, with sensitive argument paths redacted.
 - **Policy tests**: YAML cases that pin the decision, the rule and the reason. Run them in CI.
 - **Policy diffs**: run two versions of a policy over a set of real or sample calls and get a Markdown table of every decision that changes. Paste it in the PR.
+- **Lint**: rules shadowed by an earlier broader rule, catch-all allows, denies with no reason, and, given the agent's tool list, rules that match no real tool.
 - **Strict validation**: unknown keys, bad regexes and paths that cannot match are errors, so a typo never silently widens access.
 
 ## Use it
@@ -172,6 +173,33 @@ $ tool-policy diff policies/support-agent.yaml examples/support-agent.proposed.y
 | `calendar.createEvent` | `{"title":"Onboarding call"}` | `{"roles":["scheduler"]}` | deny | **allow** |
 
 `coverage` credits each case to the first rule that matches its call (rate limits and budgets do not change that), lists rules no case reaches, and lists tools whose every case falls through to the policy default. With `--strict` it exits 1 when any rule is unreached, so a new rule cannot land without a test.
+
+### Lint a policy
+
+A policy can validate and still not mean what its author intended, usually because of rule order. `lint` finds the common mistakes without needing test cases:
+
+```console
+$ tool-policy lint policies/support-agent.yaml
+ok  policies/support-agent.yaml: no findings
+
+$ tool-policy lint proposed.yaml --tools tools.json
+proposed.yaml: 1 error, 2 warnings
+  error    rule 3 refund-large can never match: rule 2 billing-any matches every call it would  [shadowed]
+  warning  rule 5 no-infra matches none of the 12 known tools  [unknown-tool]
+  warning  calendar.createEvent is decided only by the default (deny); no rule mentions it  [unlisted-tool]
+```
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `shadowed` | error | An earlier rule matches every call this one would (its tool patterns cover this rule's, and it has no condition this rule lacks), so it never decides anything. |
+| `allow-all` | warning | An `allow` rule for `*` with no conditions. |
+| `default-allow` | warning | `default: allow`, so a tool nobody listed goes through. |
+| `deny-without-reason` | warning | The agent only gets a generic refusal; a `reason` tells it what to do instead. |
+| `approve-without-approvers` | warning | An `approve` rule that names nobody to ask. |
+| `unknown-tool` | warning | With `--tools`: none of the rule's patterns matches a tool the agent has. Usually a typo. |
+| `unlisted-tool` | warning | With `--tools`: a tool the agent has that no rule mentions, so the default decides it. |
+
+`--tools` takes a JSON array of names, an MCP `tools/list` result (`{"tools": [{"name": ...}]}`), or a text file with one name per line. Conditions are compared as written, so a `{ lt: 100 }` rule after a `{ lt: 200 }` one is not reported; the mistake lint catches is a broad rule placed before a narrow one. Exit code 1 on any error, or on warnings too with `--strict`. `lint()` and `patternCovers()` are exported.
 
 This repository's CI runs the diff on every pull request that touches `policies/` and writes the table to the job summary, so reviewers see behaviour changes rather than YAML changes.
 
