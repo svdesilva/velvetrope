@@ -23,7 +23,7 @@ rules:
   - id: refund-large
     tool: billing.issueRefund
     effect: deny
-    reason: Refunds over 200, or in other currencies, go through the finance queue.
+    reason: Refunds over 200, or in other currencies, go through the finance queue; this one is {args.amount} {args.currency}.
 
   - id: email-customer
     tool: email.send

@@ -27,7 +27,7 @@ describe("McpPolicyFilter", () => {
     const reply = JSON.parse((r as { reply: string }).reply);
     expect(reply.id).toBe(7);
     expect(reply.result.isError).toBe(true);
-    expect(reply.result.content[0].text).toBe("Tool call refused by policy: Refunds over 200, or in other currencies, go through the finance queue.");
+    expect(reply.result.content[0].text).toBe("Tool call refused by policy: Refunds over 200, or in other currencies, go through the finance queue; this one is 900 USD.");
 
     const unlisted = JSON.parse(((await f.fromClient(call(8, "calendar.createEvent"))) as { reply: string }).reply);
     expect(unlisted.result.content[0].text).toContain("No rule allows calendar.createEvent");

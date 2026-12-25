@@ -73,3 +73,22 @@ function equal(a: unknown, b: unknown): boolean {
   if (a && b && typeof a === "object" && typeof b === "object") return JSON.stringify(a) === JSON.stringify(b);
   return false;
 }
+
+/** `{tool}`, `{args.amount}` or `{context.userId}` inside a rule's reason. */
+export const PLACEHOLDER = /\{(tool|(?:args|context)(?:\.[\w-]+)+)\}/g;
+
+/**
+ * Fill a reason's placeholders from the call: `{tool}`, `{args.x.y}`, `{context.x}`.
+ * Strings, numbers and booleans print as they are; objects and arrays as JSON. A
+ * placeholder whose value is missing stays as written, so a wrong path is visible
+ * rather than silently blank. Any other braces are left alone.
+ */
+export function renderReason(template: string, call: { tool: string; args?: Record<string, unknown>; context?: Record<string, unknown> }): string {
+  if (!template.includes("{")) return template;
+  const root = { tool: call.tool, args: call.args ?? {}, context: call.context ?? {} };
+  return template.replace(PLACEHOLDER, (whole, path: string) => {
+    const value = readPath(root, path);
+    if (value === undefined || value === null) return whole;
+    return typeof value === "object" ? JSON.stringify(value) : String(value);
+  });
+}

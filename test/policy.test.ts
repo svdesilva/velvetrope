@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadPolicy, parseDuration, parsePolicyYaml, PolicyError } from "../src/policy.js";
+import { loadPolicy, parseDuration, parsePolicy, parsePolicyYaml, PolicyError } from "../src/policy.js";
 
 describe("policy validation", () => {
   it("loads the example policies", async () => {
@@ -46,5 +46,15 @@ rules:
     expect(parseDuration("90s")).toBe(90_000);
     expect(parseDuration("2h")).toBe(7_200_000);
     expect(() => parseDuration("soon")).toThrow();
+  });
+});
+
+describe("reason placeholders", () => {
+  it("rejects a placeholder that is not tool, args.<path> or context.<path>", () => {
+    const bad = (reason: string) => () => parsePolicy({ version: 2, name: "t", rules: [{ tool: "x", effect: "deny", reason }] });
+    expect(bad("over the limit: {arg.amount}")).toThrow(/rules\.0\.reason: \{arg\.amount\} is not a placeholder; use \{tool\}, \{args\.<path>\} or \{context\.<path>\}/);
+    expect(bad("{args}")).toThrow(/not a placeholder/);
+    expect(bad("{args.amount} for {tool} by {context.user-id}")).not.toThrow();
+    expect(bad("braces with spaces {are fine} and so is a {} pair")).not.toThrow();
   });
 });

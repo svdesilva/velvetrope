@@ -84,3 +84,19 @@ describe("trace", () => {
     expect(t).toEqual({ index: 0, id: "r", toolMatched: true, matched: false, conditions: [{ path: "args.amount", value: 50, held: false }] });
   });
 });
+
+describe("reason templates", () => {
+  it("fills placeholders in deny, allow and approve reasons from the call", () => {
+    const e = new Engine(
+      policy([
+        { id: "big", tool: "pay", effect: "deny", when: { "args.amount": { gt: 100 } }, reason: "{args.amount} {args.currency} is over the 100 limit for {tool}." },
+        { id: "ask", tool: "pay", effect: "approve", approvers: ["lead"], when: { "args.amount": { gt: 50 } }, reason: "{context.userId} needs a lead for {args.amount}." },
+        { id: "ok", tool: "pay", effect: "allow", reason: "Small payment of {args.amount}." },
+      ]),
+    );
+    expect(e.evaluate({ tool: "pay", args: { amount: 900, currency: "EUR" } }).reason).toBe("900 EUR is over the 100 limit for pay.");
+    expect(e.evaluate({ tool: "pay", args: { amount: 60 }, context: { userId: "u1" } }).reason).toBe("u1 needs a lead for 60.");
+    expect(e.evaluate({ tool: "pay", args: { amount: 5 } }).reason).toBe("Small payment of 5.");
+    expect(e.evaluate({ tool: "pay", args: { amount: 900 } }).reason).toBe("900 {args.currency} is over the 100 limit for pay.");
+  });
+});

@@ -27,6 +27,8 @@ const casesSchema = z.object({
         /** Optionally pin which rule decides, by id. */
         rule: z.string().optional(),
         source: z.enum(["rule", "default", "rate_limit", "budget"]).optional(),
+        /** Optionally pin the reason the agent will read: the decision's reason must contain this text. */
+        reason: z.string().min(1).optional(),
       }),
     )
     .min(1),
@@ -55,11 +57,14 @@ export function runCases(policy: Policy, cases: TestCase[], now: () => number = 
     const engine = new Engine(policy, { now });
     let decision!: Decision;
     for (let i = 0; i < c.repeat; i++) decision = engine.decide(c.call as ToolCall);
-    const expected = [c.expect, c.rule && `rule ${c.rule}`, c.source && `via ${c.source}`].filter(Boolean).join(", ");
+    const expected = [c.expect, c.rule && `rule ${c.rule}`, c.source && `via ${c.source}`, c.reason && `reason containing ${JSON.stringify(c.reason)}`]
+      .filter(Boolean)
+      .join(", ");
     const passed =
       decision.effect === c.expect &&
       (c.rule === undefined || decision.rule?.id === c.rule) &&
-      (c.source === undefined || decision.source === c.source);
+      (c.source === undefined || decision.source === c.source) &&
+      (c.reason === undefined || decision.reason.includes(c.reason));
     return { name: c.name, passed, expected, actual: decision };
   });
 }

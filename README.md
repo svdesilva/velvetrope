@@ -26,7 +26,7 @@ rules:
   - id: refund-large
     tool: billing.issueRefund
     effect: deny
-    reason: Refunds over 200, or in other currencies, go through the finance queue.
+    reason: Refunds over 200, or in other currencies, go through the finance queue; this one is {args.amount} {args.currency}.
 
 budget:
   maxCallsPerSession: 100
@@ -40,6 +40,7 @@ The first rule whose tool pattern and `when` conditions match decides the call, 
 
 - **Runtime enforcement** with `guard()`: wrap your tool functions once; denied calls never run, approve calls wait for your `onApprove` hook, and refusals come back as text the model can read and recover from.
 - **Argument conditions** on `args.*` and `context.*`: `eq`, `ne`, `in`, `notIn`, `lt`, `lte`, `gt`, `gte`, `matches`, `contains`, `exists`.
+- **Reasons the agent can act on**: a rule's `reason` is returned with the decision and can quote the call, `{args.amount}`, `{context.userId}`, `{tool}`, so the refusal says what was wrong with *this* call.
 - **Rate limits** per session, per user or global, with a sliding window and a `retryAfterMs` the agent can act on. **Session budgets** cap total calls whatever the rules say. Counters live in memory or in a shared store such as Redis.
 - **Audit records** for every call, with sensitive argument paths redacted.
 - **Policy tests**: YAML cases that pin the decision, the rule and the reason. Run them in CI.
@@ -68,6 +69,19 @@ try {
 ```
 
 It does not care which model or framework produced the call: Anthropic `tool_use`, OpenAI function calls and MCP tool requests all reduce to a name and an input. See [`examples/agent-loop.ts`](examples/agent-loop.ts).
+
+### Tell the agent why
+
+Every decision carries a `reason`, and `guard()` and the MCP proxy hand it back to the model when a call is refused. A rule's `reason` can quote the call with `{tool}`, `{args.<path>}` and `{context.<path>}`:
+
+```yaml
+  - id: refund-large
+    tool: billing.issueRefund
+    effect: deny
+    reason: Refunds over 200, or in other currencies, go through the finance queue; this one is {args.amount} {args.currency}.
+```
+
+gives `Tool call refused by policy: Refunds over 200, or in other currencies, go through the finance queue; this one is 900 USD.` Strings, numbers and booleans print as they are and objects as JSON. A placeholder whose value is missing from the call stays as written rather than going blank, so a wrong path shows up in `explain`; a placeholder that is not `{tool}`, `{args.…}` or `{context.…}` is a validation error. Test cases can pin the wording with `reason: this one is 900 USD` (the decision's reason must contain it).
 
 ### Share limits across processes
 
@@ -158,7 +172,7 @@ Tools decided only by the default (deny):
   calendar.createEvent  (tools nobody listed are denied)
 
 $ tool-policy explain policies/support-agent.yaml billing.issueRefund --args '{"amount":900,"currency":"USD"}'
-DENY  Refunds over 200, or in other currencies, go through the finance queue.
+DENY  Refunds over 200, or in other currencies, go through the finance queue; this one is 900 USD.
     rule 2 refund-small  ✗ args.amount = 900  ✓ args.currency = "USD"
   → rule 3 refund-large
 
