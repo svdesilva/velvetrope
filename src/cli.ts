@@ -5,6 +5,7 @@ import { Engine, type ToolCall } from "./engine.js";
 import { jsonlAudit } from "./guard.js";
 import { runMcpProxy } from "./mcp.js";
 import { loadPolicy, PolicyError, ruleOrigins } from "./policy.js";
+import { loadAuditLog, simulate } from "./simulate.js";
 import { coverage, diffPolicies, loadCalls, loadCases, runCases } from "./testing.js";
 
 const HELP = `tool-policy: decide which tools an agent may call, and prove it.
@@ -15,6 +16,7 @@ Usage
   tool-policy test <policy.yaml> <cases.yaml>
   tool-policy coverage <policy.yaml> <cases.yaml> [--strict]
   tool-policy diff <before.yaml> <after.yaml> <calls.yaml|calls.jsonl>
+  tool-policy simulate <policy.yaml> <audit.jsonl> [--strict]
   tool-policy mcp-proxy --policy <policy.yaml> [--context JSON] [--audit audit.jsonl] -- <server command>...
 `;
 
@@ -128,6 +130,32 @@ export async function main(argv: string[], out = console.log, err = console.erro
           out(`| \`${c.call.tool}\` | \`${JSON.stringify(c.call.args ?? {})}\` | ${ctx} | ${c.before.effect} | **${c.after.effect}** |`);
         }
         return 0;
+      }
+      case "simulate": {
+        const [policyPath, logPath] = rest;
+        if (!policyPath || !logPath) throw new Error("Usage: tool-policy simulate <policy.yaml> <audit.jsonl> [--strict]");
+        const entries = await loadAuditLog(logPath);
+        const sim = simulate(await loadPolicy(policyPath), entries);
+        const skipped = sim.skipped ? ` (${sim.skipped} decided by a rate limit or budget, not replayed)` : "";
+        if (sim.changes.length === 0) {
+          out(`No decision changes across ${sim.replayed} recorded calls${skipped}.`);
+          return 0;
+        }
+        out(`${sim.changes.length} of ${sim.replayed} recorded calls would decide differently${skipped}:\n`);
+        out("| Time | Tool | Arguments | Context | Recorded | Now |");
+        out("|---|---|---|---|---|---|");
+        for (const c of sim.changes) {
+          const { call } = c.entry;
+          const ctx = call.context && Object.keys(call.context).length ? `\`${JSON.stringify(call.context)}\`` : "";
+          const mark = c.entry.redacted ? " ⚠" : "";
+          out(`| ${c.entry.time ?? `line ${c.entry.line}`} | \`${call.tool}\` | \`${JSON.stringify(call.args ?? {})}\`${mark} | ${ctx} | ${c.entry.recorded.effect} | **${c.now.effect}** |`);
+        }
+        out("");
+        for (const [t, n] of Object.entries(sim.transitions)) out(`  ${t.replace("->", " → ")}: ${n}`);
+        if (sim.changes.some((c) => c.entry.redacted)) {
+          out("\n⚠ redacted arguments replay as the string \"[redacted]\"; conditions on those paths may decide differently in production.");
+        }
+        return values.strict ? 1 : 0;
       }
       case "mcp-proxy": {
         const [command, ...args] = server;

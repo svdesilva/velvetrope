@@ -44,6 +44,7 @@ The first rule whose tool pattern and `when` conditions match decides the call, 
 - **Audit records** for every call, with sensitive argument paths redacted.
 - **Policy tests**: YAML cases that pin the decision, the rule and the reason. Run them in CI.
 - **Policy diffs**: run two versions of a policy over a set of real or sample calls and get a Markdown table of every decision that changes. Paste it in the PR.
+- **Replay**: `tool-policy simulate` runs a proposed policy over the audit log and lists the past calls that would now be decided differently, so a rollout is judged on real traffic.
 - **Strict validation**: unknown keys, bad regexes and paths that cannot match are errors, so a typo never silently widens access.
 
 ## Use it
@@ -170,6 +171,23 @@ $ tool-policy diff policies/support-agent.yaml examples/support-agent.proposed.y
 |---|---|---|---|---|
 | `billing.issueRefund` | `{"amount":350,"currency":"EUR"}` |  | deny | **approve** |
 | `calendar.createEvent` | `{"title":"Onboarding call"}` | `{"roles":["scheduler"]}` | deny | **allow** |
+
+### Roll out a change against real traffic
+
+`diff` uses sample calls. `simulate` replays the audit log that `guard()` or `mcp-proxy` wrote, so the table is about what the agent actually did last week:
+
+```console
+$ tool-policy simulate examples/support-agent.proposed.yaml examples/support-agent.audit.jsonl
+1 of 7 recorded calls would decide differently (1 decided by a rate limit or budget, not replayed):
+
+| Time | Tool | Arguments | Context | Recorded | Now |
+|---|---|---|---|---|---|
+| 2026-12-20T10:02:11.000Z | `billing.issueRefund` | `{"amount":350,"currency":"EUR"}` | `{"sessionId":"s-1042","userId":"agent-3"}` | deny | **approve** |
+
+  deny → approve: 1
+```
+
+Each record is evaluated without counters, so decisions that came from a rate limit or a session budget are skipped rather than shown as "deny → allow". Arguments the policy redacted replay as the string `[redacted]`, and a changed call that contains one is marked with ⚠, since a condition on that path saw the real value in production. `--strict` exits 1 when anything changes, for a rollout gate in CI. `loadAuditLog()` and `simulate()` are exported.
 
 `coverage` credits each case to the first rule that matches its call (rate limits and budgets do not change that), lists rules no case reaches, and lists tools whose every case falls through to the policy default. With `--strict` it exits 1 when any rule is unreached, so a new rule cannot land without a test.
 
