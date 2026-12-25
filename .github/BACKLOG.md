@@ -10,3 +10,9 @@ One pull request per item, in order, each with tests, docs and a CHANGELOG entry
 - [ ] 06 docs/site: a short docs site with the rule reference, cookbook (refund limits, coding agents, data access) and migration notes from v1.
 - [ ] 07 ci/npm-publish: publish `@svdesilva/agent-tool-policy` with npm trusted publishing on `v*` tags, gated on a repository variable.
 - [ ] 08 release/v0.3.0: version bump, CHANGELOG, release notes.
+
+## Extras
+
+Shipped beyond the numbered items, same rules: tests, docs and a CHANGELOG entry each.
+
+- [x] guard/approval-memory: `rememberApprovals()` so one yes covers N calls, a time window, or the same account; scoped per session, user or globally; a no is never remembered.
