@@ -77,6 +77,36 @@ describe("limits and budgets", () => {
   });
 });
 
+describe("usage", () => {
+  it("reports the rate-limit window and budget a call would draw on, without counting", () => {
+    const e = new Engine(
+      policy(
+        [
+          { id: "q", tool: "q", effect: "allow", limit: { calls: 3, per: "1m", scope: "user" } },
+          { id: "no", tool: "x", effect: "deny" },
+        ],
+        { budget: { maxCallsPerSession: 10 } },
+      ),
+      { now: () => 0 },
+    );
+    const call = { tool: "q", context: { userId: "u1" } };
+    e.decide(call);
+    e.decide(call);
+    expect(e.usage(call)).toEqual({
+      limit: { rule: { index: 0, id: "q" }, used: 2, calls: 3, perMs: 60_000, scope: "user" },
+      budget: { used: 2, max: 10 },
+    });
+    expect(e.usage(call).limit?.used).toBe(2);
+    expect(e.usage({ tool: "x" })).toEqual({});
+  });
+
+  it("works with asynchronous stores", async () => {
+    const e = new Engine(policy([{ tool: "q", effect: "allow", limit: { calls: 2, per: "1m" } }]));
+    await e.decideAsync({ tool: "q" });
+    expect((await e.usageAsync({ tool: "q" })).limit).toMatchObject({ used: 1, calls: 2 });
+  });
+});
+
 describe("trace", () => {
   it("shows which conditions held for each rule the tool matched", () => {
     const e = new Engine(policy([{ id: "r", tool: "pay", effect: "allow", when: { "args.amount": { lte: 10 } } }]));
