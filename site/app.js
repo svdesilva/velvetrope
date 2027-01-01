@@ -3,6 +3,7 @@ import { decodeShare, EFFECT_LABEL, encodeShare, exampleCalls, explainRows, form
 
 const $ = (id) => document.getElementById(id);
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const PILL = { allow: "good", approve: "warn", deny: "bad" }; // decisions are data: functional colours
 const LINE = 21; // px; matches --code-lh
 const PAD = 14; // px; matches the editor's top padding
 
@@ -270,6 +271,7 @@ function run(times) {
 function preview() {
   if (!state.engine) {
     $("effect").textContent = "…";
+    $("effect-pill").hidden = true;
     $("reason").textContent = "Fix the policy to try calls against it.";
     return;
   }
@@ -283,6 +285,10 @@ function paintDecision(call, d, kicker) {
   const effect = $("effect");
   effect.className = `effect ${d.effect}`;
   effect.textContent = EFFECT_LABEL[d.effect];
+  const pill = $("effect-pill");
+  pill.className = `pill ${PILL[d.effect]}`;
+  pill.textContent = d.effect;
+  pill.hidden = false;
   if (!reduceMotion) {
     void effect.offsetWidth;
     effect.classList.add("pop");
@@ -307,7 +313,7 @@ function paintTrace(call, d) {
   const rows = explainRows(state.policy, state.engine.trace(call), d);
   const html = rows.map(
     (r) =>
-      `<li class="${r.status}"><span class="n">${r.index + 1}</span><span><span class="id">${esc(r.id)}</span><span class="tools">${esc(r.tools.join(", "))}</span><span class="detail">${esc(r.detail)}</span></span><span class="tag ${r.effect}">${esc(r.effect)}</span></li>`,
+      `<li class="${r.status}"><span class="n">${r.index + 1}</span><span><span class="id">${esc(r.id)}</span><span class="tools">${esc(r.tools.join(", "))}</span><span class="detail">${esc(r.detail)}</span></span><span class="pill ${PILL[r.effect] ?? ""}">${esc(r.effect)}</span></li>`,
   );
   const fell = d.source === "default";
   html.push(
@@ -348,7 +354,7 @@ function paintTests() {
     .map((r, i) => {
       const a = r.actual;
       const got = `${a.effect}${a.rule?.id ? `, rule ${a.rule.id}` : ""}, via ${a.source}`;
-      return `<li class="${r.passed ? "pass" : "fail"}"><span class="icon" aria-hidden="true">${r.passed ? "✓" : "✕"}</span><span><span class="name">${esc(r.name)}<span class="visually-hidden">${r.passed ? " passes" : " fails"}</span></span><span class="detail">expected <b>${esc(r.expected)}</b>${r.passed ? "" : `; got <b>${esc(got)}</b>`}</span></span><button type="button" class="btn small" data-case="${i}" aria-label="Try ${esc(r.name)}">Try</button></li>`;
+      return `<li class="${r.passed ? "pass" : "fail"}"><span class="icon" aria-hidden="true">${r.passed ? "✓" : "✕"}</span><span><span class="name">${esc(r.name)}<span class="visually-hidden">${r.passed ? " passes" : " fails"}</span></span><span class="detail">expected <b>${esc(r.expected)}</b>${r.passed ? "" : `; got <b>${esc(got)}</b>`}</span></span><button type="button" class="btn sm" data-case="${i}" aria-label="Try ${esc(r.name)}">Try</button></li>`;
     })
     .join("");
   for (const b of list.querySelectorAll("[data-case]")) {
@@ -392,7 +398,7 @@ function wireTheme() {
   const sync = () => {
     const dark = document.documentElement.dataset.theme !== "light";
     btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
-    document.querySelector('meta[name="theme-color"]').content = dark ? "#13110e" : "#f6f1e8";
+    for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = dark ? "#0d0c0b" : "#f4f2ec";
   };
   btn.addEventListener("click", () => {
     const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
