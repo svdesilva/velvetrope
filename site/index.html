@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Policy playground · velvetrope</title>
+<meta name="description" content="Write a YAML policy for which tools an AI agent may call, then try calls against it: allow, deny or needs approval, the rule that decided and why, rate limits, and your policy's own tests. Runs the real velvetrope engine in your browser.">
+<meta name="theme-color" content="#13110e">
+<meta name="color-scheme" content="dark light">
+<link rel="canonical" href="https://velvetrope.netlify.app/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://velvetrope.netlify.app/">
+<meta property="og:title" content="velvetrope policy playground">
+<meta property="og:description" content="Decide which tools an AI agent may call. Edit a policy, try a call, see the rule that decided and why. Nothing leaves your browser.">
+<meta name="twitter:card" content="summary">
+<link rel="preload" href="fonts/fraunces-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/geist-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="engine.js">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%231a1612%22/%3E%3Cpath d=%22M7 12c3 6 15 6 18 0%22 stroke=%22%23e0465f%22 stroke-width=%223%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M7 10v13M25 10v13%22 stroke=%22%23f5efe6%22 stroke-width=%223%22 stroke-linecap=%22round%22/%3E%3C/svg%3E">
+<script>
+  // Apply the saved theme before first paint (dark unless the visitor chose light).
+  try { const t = localStorage.getItem("velvetrope-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}
+</script>
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"velvetrope policy playground","applicationCategory":"DeveloperApplication","operatingSystem":"Any (runs in the browser)","offers":{"@type":"Offer","price":"0"},"description":"Declarative YAML policies deciding which tools an AI agent may call, tried live in the browser.","url":"https://velvetrope.netlify.app/","codeRepository":"https://github.com/svdesilva/velvetrope"}
+</script>
+</head>
+<body data-effect="pending">
+<a class="skip" href="#decision">Skip to the decision</a>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="top">
+  <a class="brand" href="https://github.com/svdesilva/velvetrope"><span class="mark" aria-hidden="true"></span>velvetrope</a>
+  <span class="crumb">Policy playground</span>
+  <nav class="links" aria-label="velvetrope">
+    <button type="button" class="link-btn" data-open="how-dialog">How it works</button>
+    <a href="https://github.com/svdesilva/velvetrope">GitHub</a>
+    <button type="button" class="theme" id="theme" aria-label="Switch to light mode" title="Light or dark">
+      <span class="sun" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg></span>
+      <span class="moon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" fill="currentColor"/></svg></span>
+    </button>
+  </nav>
+</header>
+
+<main>
+  <section class="intro">
+    <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Tool-call policies for AI agents</p>
+    <h1>Decide what your agent may <em>call.</em></h1>
+    <p class="lede">A policy is a short YAML file of ordered rules: allow, deny, or wait for a human, with argument conditions and rate limits. Edit one on the left, try a tool call on the right, and see which rule decided and why. This is the real velvetrope engine, running in your browser.</p>
+  </section>
+
+  <nav class="scenarios" aria-label="Examples">
+    <span class="nav-label">Start from</span>
+    <div class="chips" id="chips"></div>
+  </nav>
+
+  <div class="workspace">
+    <section class="card editor-card" aria-labelledby="policy-h">
+      <div class="card-head">
+        <h2 class="h" id="policy-h">Policy</h2>
+        <div class="seg" role="tablist" aria-label="File">
+          <button type="button" class="seg-btn" role="tab" id="tab-policy" aria-controls="editor" aria-selected="true" data-file="policy">policy.yaml</button>
+          <button type="button" class="seg-btn" role="tab" id="tab-tests" aria-controls="editor" aria-selected="false" data-file="tests">tests.yaml</button>
+        </div>
+      </div>
+      <div class="editor" id="editor" role="tabpanel" aria-labelledby="tab-policy">
+        <div class="gutter" id="gutter" aria-hidden="true"></div>
+        <div class="code-wrap">
+          <div class="err-band" id="err-band" aria-hidden="true"></div>
+          <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Policy YAML" aria-describedby="status"></textarea>
+        </div>
+      </div>
+      <div class="status" id="status" aria-live="polite"></div>
+      <div class="actions">
+        <button type="button" class="btn small" id="share">Copy share link</button>
+        <button type="button" class="btn small" id="revert">Revert to example</button>
+      </div>
+    </section>
+
+    <section class="card call-card" aria-labelledby="call-h">
+      <div class="card-head">
+        <h2 class="h" id="call-h">Try a call</h2>
+      </div>
+      <form id="call-form" class="call-form" novalidate>
+        <label class="field"><span>Tool</span><input class="text mono" id="tool" name="tool" autocomplete="off" spellcheck="false" placeholder="billing.issueRefund" required></label>
+        <label class="field"><span>Arguments <small>JSON</small></span><textarea class="text mono" id="args" rows="3" spellcheck="false" placeholder='{"amount": 120, "currency": "USD"}'></textarea></label>
+        <label class="field"><span>Context <small>JSON: sessionId, userId, roles</small></span><textarea class="text mono" id="context" rows="1" spellcheck="false" placeholder='{"userId": "agent-7"}'></textarea></label>
+        <p class="field-error" id="call-error" role="alert" hidden></p>
+        <div class="call-actions">
+          <button type="submit" class="btn primary" id="decide">Decide</button>
+          <button type="button" class="btn" id="burst" title="Make the same call ten times, as an agent in a loop would">Call ×10</button>
+          <button type="button" class="link" id="reset-counters">Reset counters</button>
+        </div>
+      </form>
+      <div class="samples">
+        <p class="nav-label">Calls from the test file</p>
+        <div class="sample-list" id="samples"></div>
+      </div>
+
+      <div class="decision" id="decision" tabindex="-1" aria-live="polite" aria-atomic="true">
+        <p class="kicker" id="kicker">Decision</p>
+        <p class="effect" id="effect">…</p>
+        <p class="reason" id="reason">Loading the engine.</p>
+        <dl class="facts" id="facts"></dl>
+        <div class="meters" id="meters"></div>
+      </div>
+
+      <section class="block" aria-labelledby="why-h">
+        <div class="block-head">
+          <h3 class="h3" id="why-h">Why: every rule, in order</h3>
+          <p class="sub">The first rule whose tool and conditions match decides, like a firewall.</p>
+        </div>
+        <ol class="trace" id="trace"></ol>
+      </section>
+    </section>
+  </div>
+
+  <section class="card tests-card" aria-labelledby="tests-h">
+    <div class="card-head wrap">
+      <div>
+        <h2 class="h" id="tests-h">Run the test file</h2>
+        <p class="sub">Each case runs against a fresh engine, exactly as <code>tool-policy test</code> does in CI. Edit <code>tests.yaml</code> to add cases.</p>
+      </div>
+      <p class="score" id="score" aria-live="polite"></p>
+    </div>
+    <div class="tests-grid">
+      <ol class="cases" id="cases"></ol>
+      <aside class="coverage" aria-labelledby="cov-h">
+        <h3 class="h3" id="cov-h">Coverage</h3>
+        <p class="sub">Which rules some case reaches first. A rule no case reaches is untested: <code>tool-policy coverage --strict</code> fails on it.</p>
+        <ul class="cov" id="cov"></ul>
+        <p class="sub" id="default-only"></p>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Built by <a href="https://sandeshdesilva.com">Sandesh de Silva</a> · <a href="https://github.com/svdesilva/velvetrope">velvetrope on GitHub</a> · MIT licence.</p>
+  <p>The playground bundles the library's own engine, parser and test runner; CI checks the bundle decides every example exactly as the library does. Share links carry your policy after the <code>#</code>, so it never reaches a server.</p>
+</footer>
+
+<dialog class="modal" id="how-dialog" aria-labelledby="how-h">
+  <form method="dialog" class="modal-head">
+    <h2 id="how-h">How a policy decides</h2>
+    <button class="x" aria-label="Close">✕</button>
+  </form>
+  <div class="modal-body prose">
+    <ol class="how">
+      <li><strong>Match the tool.</strong> Each rule names one or more tools; <code>*</code> matches any run of characters, so <code>crm.lookup*</code> covers every lookup.</li>
+      <li><strong>Check the conditions.</strong> <code>when</code> tests the call's <code>args.*</code> and <code>context.*</code> with operators such as <code>lte</code>, <code>in</code>, <code>matches</code> and <code>exists</code>.</li>
+      <li><strong>First match wins.</strong> The first rule whose tool and conditions both hold decides: <em>allow</em>, <em>deny</em>, or <em>approve</em>, which means a named human must say yes. No match gets the policy's default, almost always deny.</li>
+      <li><strong>Count it.</strong> Allowed and approved calls count against the rule's rate limit (per session, user or everyone) and the session budget. Past either, the call is denied with how long to wait.</li>
+      <li><strong>Prove it.</strong> A test file pins the decision, rule and source for each case. CI runs it, reports rules no case reaches, and posts a table of decisions a policy change would flip.</li>
+    </ol>
+    <p class="hint">In your code, <code>guard()</code> wraps your tool functions with the same engine, and <code>tool-policy mcp-proxy</code> puts a policy in front of any MCP server. <a href="https://github.com/svdesilva/velvetrope#readme">Read the README</a>.</p>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
