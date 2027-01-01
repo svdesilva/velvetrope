@@ -4,7 +4,7 @@
 
 **Decide which tools an AI agent may call, and prove it in code review.**
 
-**Try it in your browser:** [velvetrope.netlify.app](https://velvetrope.netlify.app/) (suggested address). Edit a policy, try a tool call, and see which rule decided and why, with the real engine running client-side.
+**Try it in your browser:** [velvetrope-ihnv.netlify.app](https://velvetrope-ihnv.netlify.app/) (suggested address). Edit a policy, try a tool call, and see which rule decided and why, with the real engine running client-side.
 
 Giving an agent tools is easy. Deciding *which calls, with which arguments, how often, and when a human must say yes* is the product problem, and it usually ends up as a sentence in a system prompt. A prompt is a request, not a guarantee. This library moves that decision into a small policy file that is enforced at runtime, unit-tested like code and diffed in pull requests.
 
