@@ -53,6 +53,11 @@ export function parseCasesYaml(text: string, source = "cases"): TestCase[] {
   } catch (err) {
     throw new Error(`${source}: not valid YAML: ${(err as Error).message}`);
   }
+  return parseCases(value, source);
+}
+
+/** Validate a parsed `{ cases: [...] }` object, such as a test file's YAML. */
+export function parseCases(value: unknown, source = "cases"): TestCase[] {
   const parsed = casesSchema.safeParse(value);
   if (!parsed.success) {
     throw new Error(`${source}: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
