@@ -34,6 +34,18 @@ jobs:
           node dist/bin.js test policies/support-agent.yaml policies/support-agent.test.yaml
           node dist/bin.js test policies/coding-agent.yaml policies/coding-agent.test.yaml
 
+  site:
+    # The browser playground: build the engine bundle and run the page's logic tests.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run site:test
+
   policy-diff:
     # Shows reviewers which decisions a policy change flips, not just which lines changed.
     if: github.event_name == 'pull_request'

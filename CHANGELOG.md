@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Policy playground website (`site/`, deployed by Netlify from `netlify.toml`): edit a policy with inline validation errors pointed at lines, try tool calls and see the decision, the rule that decided and every rule's verdict, watch rate limits and the budget fill, run the policy's test file with coverage, and share the policy in a compressed URL hash. It runs the library itself, bundled by `npm run site:build`; `npm test` checks the bundle decides the examples exactly as the library does.
+- `Engine.usage()` and `Engine.usageAsync()`: how much of its rate limit and session budget a call has used, without counting it.
+- `parseCasesYaml()`: parse test cases from YAML text, for callers that do not read files. `loadCases()` now uses it and names invalid YAML in its error.
 - `tool-policy coverage <policy> <cases> [--strict]`: which rules a test suite reaches, which it never does, and which tools are decided only by the default. `--strict` exits 1 on an unreached rule. `coverage()` is exported for programmatic use.
 - A coding-agent test case for `write-workspace`, the one example rule no case reached; `npm run policy:test` now checks coverage of both example policies.
 - `CounterStore` interface for rate-limit windows and session budgets, with `MemoryStore` as the default (`new Engine(policy, { store })`).
