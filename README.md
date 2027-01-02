@@ -1,6 +1,10 @@
-# agent-tool-policy
+# velvetrope
+
+*Formerly agent-tool-policy; the npm package is still `@svdesilva/agent-tool-policy`.*
 
 **Decide which tools an AI agent may call, and prove it in code review.**
+
+**Try it in your browser:** [velvetrope-ihnv.netlify.app](https://velvetrope-ihnv.netlify.app/) (suggested address). Edit a policy, try a tool call, and see which rule decided and why, with the real engine running client-side.
 
 Giving an agent tools is easy. Deciding *which calls, with which arguments, how often, and when a human must say yes* is the product problem, and it usually ends up as a sentence in a system prompt. A prompt is a request, not a guarantee. This library moves that decision into a small policy file that is enforced at runtime, unit-tested like code and diffed in pull requests.
 
@@ -202,7 +206,21 @@ npm install
 npm test             # vitest
 npm run typecheck
 npm run policy:test  # the example policy suites
+npm run site:test    # the browser playground (see Website)
 ```
+
+## Website
+
+`site/` is the policy playground: a static page plus `site/engine.js`, an esbuild bundle of this library's own engine, parser and test runner with the example policies embedded. The bundle is built, not committed:
+
+```bash
+npm ci
+npm run site:build                     # writes site/engine.js
+python3 -m http.server 8000 -d site    # then open http://localhost:8000
+npm run site:test                      # build, then node --test site/test/*.test.mjs
+```
+
+Netlify deploys it from [`netlify.toml`](netlify.toml): build command `npm ci && npm run site:build`, publish directory `site`. `test/site-bundle.test.ts` (part of `npm test`) builds the bundle and checks it gives the same decisions, test results and coverage as the library on every example. The suggested site name is `velvetrope`; if it is taken, update the links above.
 
 ## Roadmap
 

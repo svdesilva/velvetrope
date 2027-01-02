@@ -42,7 +42,18 @@ export interface CaseResult {
 }
 
 export async function loadCases(path: string): Promise<TestCase[]> {
-  return parseCases(YAML.parse(await readFile(path, "utf8")), path);
+  return parseCasesYaml(await readFile(path, "utf8"), path);
+}
+
+/** Parse and validate test cases from YAML text, for callers that do not read files. */
+export function parseCasesYaml(text: string, source = "cases"): TestCase[] {
+  let value: unknown;
+  try {
+    value = YAML.parse(text);
+  } catch (err) {
+    throw new Error(`${source}: not valid YAML: ${(err as Error).message}`);
+  }
+  return parseCases(value, source);
 }
 
 /** Validate a parsed `{ cases: [...] }` object, such as a test file's YAML. */

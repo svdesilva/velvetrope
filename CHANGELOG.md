@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Policy playground website (`site/`, deployed by Netlify from `netlify.toml`): edit a policy with inline validation errors pointed at lines, try tool calls and see the decision, the rule that decided and every rule's verdict, watch rate limits and the budget fill, run the policy's test file with coverage, and share the policy in a compressed URL hash. It runs the library itself, bundled by `npm run site:build`; `npm test` checks the bundle decides the examples exactly as the library does.
+- `Engine.usage()` and `Engine.usageAsync()`: how much of its rate limit and session budget a call has used, without counting it.
+- `parseCasesYaml()`: parse test cases from YAML text, for callers that do not read files. `loadCases()` now uses it and names invalid YAML in its error.
 - `tool-policy coverage <policy> <cases> [--strict]`: which rules a test suite reaches, which it never does, and which tools are decided only by the default. `--strict` exits 1 on an unreached rule. `coverage()` is exported for programmatic use.
 - A coding-agent test case for `write-workspace`, the one example rule no case reached; `npm run policy:test` now checks coverage of both example policies.
 - `CounterStore` interface for rate-limit windows and session budgets, with `MemoryStore` as the default (`new Engine(policy, { store })`).
@@ -10,7 +13,6 @@
 - `Engine.decideAsync` and `Engine.evaluateAsync` for asynchronous stores.
 - `extends:` layers a policy on one or more base files (resolved relative to it, recursively). Base rules come first, so a baseline `deny` cannot be loosened; the smallest session budget applies and audit redactions are combined. Cycles, a file extended twice and duplicate rule ids across files are errors. `tool-policy explain` marks the file each rule came from and prints the merged rule order; `validate` lists the merged files. `ruleOrigins()` and `Policy.ruleSources` expose the same for programmatic use. Example in `examples/extends/`.
 - `tool-policy mcp-proxy --policy p.yaml -- <server command>`: enforces a policy in front of any stdio MCP server. Refused `tools/call` requests never reach the server and come back as `isError` tool results with the policy's reason; `--context` and `--audit` set call context and write JSONL audit records. `runMcpProxy()` and `McpPolicyFilter` are exported, with an `onApprove` hook for `approve` rules.
-
 - Docs in `docs/`: a rule reference, a cookbook (refund limits, a coding agent, data access) with test cases for each recipe, and migration notes from v1. A test parses every policy in the docs, runs every block of cases against it, requires each recipe's cases to reach every rule, and checks relative links.
 - `parseCases()` validates test cases that are already parsed, for checking cases kept outside a file.
 

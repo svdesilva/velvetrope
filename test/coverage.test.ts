@@ -41,3 +41,12 @@ describe("coverage", () => {
     expect(cov.defaultOnly).toEqual([]);
   });
 });
+
+describe("parseCasesYaml", () => {
+  it("parses cases from text and names the source in errors", async () => {
+    const { parseCasesYaml } = await import("../src/testing.js");
+    expect(parseCasesYaml("cases:\n  - { name: a, call: { tool: t }, expect: deny }")).toMatchObject([{ name: "a", repeat: 1 }]);
+    expect(() => parseCasesYaml("cases: []", "x.yaml")).toThrow(/^x\.yaml: cases/);
+    expect(() => parseCasesYaml("cases: [", "x.yaml")).toThrow(/x\.yaml: not valid YAML/);
+  });
+});
