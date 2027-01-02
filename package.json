@@ -42,7 +42,9 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.check.json",
     "test": "vitest run",
-    "policy:test": "tsx src/bin.ts test policies/support-agent.yaml policies/support-agent.test.yaml && tsx src/bin.ts test policies/coding-agent.yaml policies/coding-agent.test.yaml && tsx src/bin.ts coverage --strict policies/support-agent.yaml policies/support-agent.test.yaml && tsx src/bin.ts coverage --strict policies/coding-agent.yaml policies/coding-agent.test.yaml"
+    "policy:test": "tsx src/bin.ts test policies/support-agent.yaml policies/support-agent.test.yaml && tsx src/bin.ts test policies/coding-agent.yaml policies/coding-agent.test.yaml && tsx src/bin.ts coverage --strict policies/support-agent.yaml policies/support-agent.test.yaml && tsx src/bin.ts coverage --strict policies/coding-agent.yaml policies/coding-agent.test.yaml",
+    "site:build": "tsx scripts/build-site.ts",
+    "site:test": "npm run site:build && node --test site/test/*.test.mjs"
   },
   "dependencies": {
     "yaml": "^2.6.1",
@@ -50,6 +52,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
+    "esbuild": "^0.28.2",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^5.1.2"

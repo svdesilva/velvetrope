@@ -40,6 +40,12 @@ export interface RuleTrace {
   matched: boolean;
 }
 
+/** Counter state for a call: its rule's rate-limit window and the session budget. */
+export interface Usage {
+  limit?: { rule: { index: number; id?: string | undefined }; used: number; calls: number; perMs: number; scope: "session" | "user" | "global" };
+  budget?: { used: number; max: number };
+}
+
 export interface EngineOptions {
   /** Clock in milliseconds, for tests. */
   now?: () => number;
@@ -116,6 +122,28 @@ export class Engine {
     return this.conclude(p, times, used);
   }
 
+  /**
+   * How much of its rate limit and session budget a call has used so far, without
+   * counting it. Empty when the call is denied before any counter applies. Needs a
+   * synchronous store.
+   */
+  usage(call: ToolCall): Usage {
+    const p = this.plan(call);
+    if (!("index" in p)) return {};
+    const times = p.window ? sync(this.store.recent(p.window.key, p.window.since)) : [];
+    const used = p.budget ? sync(this.store.get(p.budget.key)) : 0;
+    return this.toUsage(p, times, used);
+  }
+
+  /** {@link usage} for any store, including asynchronous shared ones. */
+  async usageAsync(call: ToolCall): Promise<Usage> {
+    const p = this.plan(call);
+    if (!("index" in p)) return {};
+    const times = p.window ? await this.store.recent(p.window.key, p.window.since) : [];
+    const used = p.budget ? await this.store.get(p.budget.key) : 0;
+    return this.toUsage(p, times, used);
+  }
+
   /** Every rule's verdict on a call, for `explain`. */
   trace(call: ToolCall): RuleTrace[] {
     const root = { args: call.args ?? {}, context: call.context ?? {} };
@@ -184,6 +212,13 @@ export class Engine {
     };
     if (rule.approvers) decision.approvers = rule.approvers;
     return decision;
+  }
+
+  private toUsage({ index, rule, budget }: Pending, times: number[], used: number): Usage {
+    const out: Usage = {};
+    if (rule.limit) out.limit = { rule: { index, id: rule.id }, used: times.length, calls: rule.limit.calls, perMs: rule.limit.per, scope: rule.limit.scope };
+    if (budget) out.budget = { used, max: budget.max };
+    return out;
   }
 
   private firstMatch(call: ToolCall): number {

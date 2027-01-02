@@ -1,0 +1,16 @@
+# The velvetrope policy playground: static files in site/, plus site/engine.js,
+# which bundles the library's real engine for the browser.
+[build]
+  publish = "site"
+  command = "npm ci && npm run site:build"
+  # Skip builds and deploy previews when nothing the site serves or bundles has changed.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- site/ src/ scripts/ policies/ examples/support-agent.proposed.yaml package.json package-lock.json netlify.toml"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "no-referrer"
