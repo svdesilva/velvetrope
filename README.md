@@ -203,6 +203,8 @@ npm run policy:test  # the example policy suites
 npm run site:test    # the browser playground (see Website)
 ```
 
+Releases are published to npm from `v*` tags; see [docs/releasing.md](docs/releasing.md).
+
 ## Website
 
 `site/` is the policy playground: a static page plus `site/engine.js`, an esbuild bundle of this library's own engine, parser and test runner with the example policies embedded. The bundle is built, not committed:
